@@ -1,0 +1,26 @@
+{
+  "name": "WisdomRoot",
+  "short_name": "WisdomRoot",
+  "description": "From Daily Practice to Wisdom Achievers — Ancient Wisdom Daily Tracker & Smart Grocery Engine",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1a1208",
+  "theme_color": "#c9a84c",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/badges/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/badges/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["health", "lifestyle", "food"],
+  "lang": "en"
+}

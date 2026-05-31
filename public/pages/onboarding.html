@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c9a84c">
+  <title>WisdomRoot — Onboarding</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-container" style="max-width: 560px;">
+      <div class="auth-logo">
+        <h1 data-i18n="onboarding.title">Your Wellness Journey</h1>
+      </div>
+
+      <div id="alert-container"></div>
+
+      <div class="wizard-progress">
+        <div class="wizard-step active" data-step="1">1</div>
+        <div class="wizard-step" data-step="2">2</div>
+        <div class="wizard-step" data-step="3">3</div>
+        <div class="wizard-step" data-step="4">4</div>
+      </div>
+
+      <!-- Step 1: Health Metrics -->
+      <div class="wizard-panel active" data-panel="1">
+        <h3 data-i18n="onboarding.step1">Health Metrics</h3>
+        <div class="form-group">
+          <label>Age</label>
+          <input type="number" class="form-control" id="age" min="13" max="120" required>
+        </div>
+        <div class="form-group">
+          <label>Gender</label>
+          <select class="form-control" id="gender">
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Height (cm)</label>
+          <input type="number" class="form-control" id="height_cm" min="100" max="250" required>
+        </div>
+        <div class="form-group">
+          <label>Weight (kg)</label>
+          <input type="number" class="form-control" id="weight_kg" min="30" max="300" step="0.1" required>
+        </div>
+        <div class="form-group">
+          <label>Activity Level</label>
+          <select class="form-control" id="activity_level">
+            <option value="sedentary">Sedentary</option>
+            <option value="light">Light</option>
+            <option value="moderate" selected>Moderate</option>
+            <option value="active">Active</option>
+            <option value="very_active">Very Active</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Step 2: Diet Type -->
+      <div class="wizard-panel" data-panel="2">
+        <h3 data-i18n="onboarding.step2">Diet Type</h3>
+        <div class="dosha-options" id="diet-options">
+          <div class="dosha-option" data-diet="omnivore"><strong>Omnivore</strong><br><small>Eat everything</small></div>
+          <div class="dosha-option" data-diet="vegetarian"><strong>Vegetarian</strong><br><small>No meat or fish</small></div>
+          <div class="dosha-option" data-diet="vegan"><strong>Vegan</strong><br><small>Plant-based only</small></div>
+          <div class="dosha-option" data-diet="pescatarian"><strong>Pescatarian</strong><br><small>Fish but no meat</small></div>
+        </div>
+      </div>
+
+      <!-- Step 3: Preferences & Allergies -->
+      <div class="wizard-panel" data-panel="3">
+        <h3 data-i18n="onboarding.step3">Preferences</h3>
+        <div class="form-group">
+          <label>Allergies (comma separated)</label>
+          <input type="text" class="form-control" id="allergies" placeholder="e.g. nuts, dairy, gluten">
+        </div>
+        <div class="form-group">
+          <label>Dietary Restrictions</label>
+          <div class="dosha-options">
+            <label class="dosha-option"><input type="checkbox" value="gluten-free"> Gluten Free</label>
+            <label class="dosha-option"><input type="checkbox" value="dairy-free"> Dairy Free</label>
+            <label class="dosha-option"><input type="checkbox" value="low-sodium"> Low Sodium</label>
+            <label class="dosha-option"><input type="checkbox" value="low-sugar"> Low Sugar</label>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Food Preferences (comma separated)</label>
+          <input type="text" class="form-control" id="preferences" placeholder="e.g. spicy, mild, organic">
+        </div>
+      </div>
+
+      <!-- Step 4: Dosha Quiz -->
+      <div class="wizard-panel" data-panel="4">
+        <h3 data-i18n="onboarding.step4">Dosha Quiz</h3>
+        <p style="color: var(--text-secondary); margin-bottom: 1rem;">Answer based on your natural tendencies:</p>
+        <div id="dosha-questions"></div>
+      </div>
+
+      <div class="wizard-actions">
+        <button class="btn btn-secondary" id="prev-btn" style="visibility: hidden;" data-i18n="common.cancel">Back</button>
+        <button class="btn btn-primary" id="next-btn">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/modules/app.js"></script>
+  <script>
+    (async () => {
+      const locale = localStorage.getItem('wisdomroot_locale') || 'en';
+      await I18n.init(locale);
+
+      const user = await checkAuth();
+      if (!user) { window.location.href = '/auth'; return; }
+      if (user.onboarding_complete) { window.location.href = '/dashboard'; return; }
+
+      let currentStep = 1;
+      let dietType = 'omnivore';
+      const doshaScores = { vata: 0, pitta: 0, kapha: 0 };
+
+      const doshaQuestions = [
+        { q: 'Body frame?', options: [{ t: 'Thin, light', d: 'vata' }, { t: 'Medium, muscular', d: 'pitta' }, { t: 'Large, sturdy', d: 'kapha' }] },
+        { q: 'Skin type?', options: [{ t: 'Dry, rough', d: 'vata' }, { t: 'Warm, oily', d: 'pitta' }, { t: 'Smooth, moist', d: 'kapha' }] },
+        { q: 'Appetite?', options: [{ t: 'Irregular', d: 'vata' }, { t: 'Strong, sharp', d: 'pitta' }, { t: 'Steady, slow', d: 'kapha' }] },
+        { q: 'Sleep pattern?', options: [{ t: 'Light, interrupted', d: 'vata' }, { t: 'Moderate, sound', d: 'pitta' }, { t: 'Deep, long', d: 'kapha' }] },
+        { q: 'Personality?', options: [{ t: 'Creative, anxious', d: 'vata' }, { t: 'Focused, intense', d: 'pitta' }, { t: 'Calm, steady', d: 'kapha' }] }
+      ];
+
+      const qContainer = document.getElementById('dosha-questions');
+      doshaQuestions.forEach((q, qi) => {
+        const div = document.createElement('div');
+        div.className = 'form-group';
+        div.innerHTML = `<label>${q.q}</label><div class="dosha-options" id="dq-${qi}"></div>`;
+        qContainer.appendChild(div);
+        const opts = div.querySelector('.dosha-options');
+        q.options.forEach(opt => {
+          const el = document.createElement('div');
+          el.className = 'dosha-option';
+          el.dataset.dosha = opt.d;
+          el.textContent = opt.t;
+          el.addEventListener('click', () => {
+            opts.querySelectorAll('.dosha-option').forEach(o => o.classList.remove('selected'));
+            el.classList.add('selected');
+            el.dataset.selected = '1';
+          });
+          opts.appendChild(el);
+        });
+      });
+
+      document.querySelectorAll('#diet-options .dosha-option').forEach(opt => {
+        opt.addEventListener('click', () => {
+          document.querySelectorAll('#diet-options .dosha-option').forEach(o => o.classList.remove('selected'));
+          opt.classList.add('selected');
+          dietType = opt.dataset.diet;
+        });
+      });
+      document.querySelector('#diet-options .dosha-option').classList.add('selected');
+
+      function showStep(step) {
+        currentStep = step;
+        document.querySelectorAll('.wizard-panel').forEach(p => p.classList.remove('active'));
+        document.querySelector(`[data-panel="${step}"]`).classList.add('active');
+        document.querySelectorAll('.wizard-step').forEach(s => {
+          s.classList.remove('active', 'done');
+          const n = parseInt(s.dataset.step);
+          if (n < step) s.classList.add('done');
+          if (n === step) s.classList.add('active');
+        });
+        document.getElementById('prev-btn').style.visibility = step > 1 ? 'visible' : 'hidden';
+        document.getElementById('next-btn').textContent = step === 4 ? I18n.t('common.save', 'Complete') : 'Next';
+      }
+
+      document.getElementById('prev-btn').addEventListener('click', () => {
+        if (currentStep > 1) showStep(currentStep - 1);
+      });
+
+      document.getElementById('next-btn').addEventListener('click', async () => {
+        if (currentStep < 4) {
+          if (currentStep === 1) {
+            const age = document.getElementById('age').value;
+            const height = document.getElementById('height_cm').value;
+            const weight = document.getElementById('weight_kg').value;
+            if (!age || !height || !weight) {
+              showAlert(document.getElementById('alert-container'), 'Please fill in all health metrics');
+              return;
+            }
+          }
+          showStep(currentStep + 1);
+          return;
+        }
+
+        doshaQuestions.forEach((_, qi) => {
+          const selected = document.querySelector(`#dq-${qi} .dosha-option.selected`);
+          if (selected) doshaScores[selected.dataset.dosha]++;
+        });
+
+        const allergies = document.getElementById('allergies').value
+          .split(',').map(s => s.trim()).filter(Boolean);
+        const preferences = document.getElementById('preferences').value
+          .split(',').map(s => s.trim()).filter(Boolean);
+        const restrictions = [];
+        document.querySelectorAll('[data-panel="3"] input[type="checkbox"]:checked')
+          .forEach(cb => restrictions.push(cb.value));
+
+        try {
+          await API.put('/api/me/health-profile', {
+            age: parseInt(document.getElementById('age').value),
+            gender: document.getElementById('gender').value,
+            height_cm: parseFloat(document.getElementById('height_cm').value),
+            weight_kg: parseFloat(document.getElementById('weight_kg').value),
+            activity_level: document.getElementById('activity_level').value,
+            diet_type: dietType,
+            allergies, preferences, restrictions,
+            dosha_vata: doshaScores.vata,
+            dosha_pitta: doshaScores.pitta,
+            dosha_kapha: doshaScores.kapha,
+            complete_onboarding: true
+          });
+          window.location.href = '/dashboard';
+        } catch (err) {
+          showAlert(document.getElementById('alert-container'), err.message);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+/* Shopping Mode — High Contrast Supermarket Override */
+body.supermarket-mode,
+.supermarket-mode {
+  background: #ffffff !important;
+  color: #111111 !important;
+}
+
+.supermarket-mode .main-content,
+.supermarket-mode .grocery-shopping-view {
+  background: #ffffff !important;
+  color: #111111 !important;
+  padding: 1rem !important;
+}
+
+.supermarket-mode h1,
+.supermarket-mode h2,
+.supermarket-mode h3 {
+  color: #111111 !important;
+  font-size: 2rem !important;
+  font-weight: 800 !important;
+}
+
+.supermarket-mode .card,
+.supermarket-mode .grocery-list-container {
+  background: #ffffff !important;
+  border: 3px solid #111111 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.supermarket-mode .grocery-item {
+  background: #ffffff !important;
+  border-bottom: 2px solid #111111 !important;
+  padding: 1.5rem 1rem !important;
+  min-height: 80px;
+  display: flex !important;
+  align-items: center !important;
+  transition: transform 0.4s ease, opacity 0.3s ease;
+}
+
+.supermarket-mode .grocery-item input[type="checkbox"],
+.supermarket-mode .grocery-checkbox {
+  width: 48px !important;
+  height: 48px !important;
+  min-width: 48px !important;
+  min-height: 48px !important;
+  accent-color: #111111 !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  border: 3px solid #111111 !important;
+  border-radius: 4px !important;
+  background: #ffffff !important;
+  position: relative !important;
+}
+
+.supermarket-mode .grocery-item input[type="checkbox"]:checked,
+.supermarket-mode .grocery-checkbox:checked {
+  background: #111111 !important;
+}
+
+.supermarket-mode .grocery-item input[type="checkbox"]:checked::after,
+.supermarket-mode .grocery-checkbox:checked::after {
+  content: '✓' !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  color: #ffffff !important;
+  font-size: 28px !important;
+  font-weight: bold !important;
+}
+
+.supermarket-mode .grocery-item-name {
+  color: #111111 !important;
+  font-size: 1.5rem !important;
+  font-weight: 700 !important;
+}
+
+.supermarket-mode .grocery-item-qty {
+  color: #333333 !important;
+  font-size: 1.2rem !important;
+  font-weight: 600 !important;
+}
+
+.supermarket-mode .grocery-category {
+  color: #666666 !important;
+  font-size: 1rem !important;
+}
+
+.supermarket-mode .grocery-item.checked {
+  opacity: 0.4 !important;
+  order: 999 !important;
+  transform: translateY(10px) !important;
+}
+
+.supermarket-mode .grocery-item.checked .grocery-item-name {
+  text-decoration: line-through !important;
+}
+
+.supermarket-mode .btn,
+.supermarket-mode .grocery-actions .btn {
+  background: #111111 !important;
+  color: #ffffff !important;
+  border: 3px solid #111111 !important;
+  font-size: 1.2rem !important;
+  padding: 1rem 2rem !important;
+  font-weight: 800 !important;
+}
+
+.supermarket-mode .btn-secondary {
+  background: #ffffff !important;
+  color: #111111 !important;
+}
+
+.supermarket-mode .sidebar,
+.supermarket-mode .bottom-nav {
+  display: none !important;
+}
+
+.supermarket-mode .main-content {
+  margin-left: 0 !important;
+  max-width: 100% !important;
+}
+
+.supermarket-mode .grocery-shopping-header {
+  position: sticky;
+  top: 0;
+  background: #ffffff !important;
+  border-bottom: 3px solid #111111 !important;
+  padding: 1rem !important;
+  z-index: 200;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.supermarket-mode .shopping-progress {
+  font-size: 1.5rem !important;
+  font-weight: 800 !important;
+  color: #111111 !important;
+}
+
+.supermarket-mode .grocery-list {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.supermarket-mode .grocery-list .grocery-item:not(.checked) {
+  order: 0 !important;
+}
+
+.supermarket-mode .grocery-list .grocery-item.checked {
+  order: 1 !important;
+}
+
+.supermarket-mode .exit-shopping-btn {
+  position: fixed !important;
+  bottom: 1rem !important;
+  right: 1rem !important;
+  z-index: 300 !important;
+  border-radius: 50% !important;
+  width: 64px !important;
+  height: 64px !important;
+  padding: 0 !important;
+  font-size: 1.5rem !important;
+}

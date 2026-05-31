@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c9a84c">
+  <title>WisdomRoot — Dashboard</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><h2>WisdomRoot</h2></div>
+      <ul class="sidebar-nav">
+        <li><a href="/dashboard" class="active"><span class="icon">🏠</span><span data-i18n="nav.dashboard">Dashboard</span></a></li>
+        <li><a href="/grocery"><span class="icon">🛒</span><span data-i18n="nav.grocery">Grocery</span></a></li>
+        <li><a href="#" id="nav-meals"><span class="icon">🍽️</span><span data-i18n="nav.meals">Meals</span></a></li>
+        <li><a href="#" id="nav-admin" class="hidden"><span class="icon">⚙️</span><span data-i18n="nav.admin">Admin</span></a></li>
+        <li><a href="#" id="logout-btn"><span class="icon">🚪</span><span data-i18n="nav.logout">Logout</span></a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <h1><span data-i18n="dashboard.welcome">Welcome back</span>, <span id="user-name"></span></h1>
+      <p style="color: var(--text-secondary); margin-bottom: 2rem;" id="today-date"></p>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="streak-count">0</div>
+          <div class="stat-label" data-i18n="dashboard.streak">Day Streak</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="rituals-done">0/7</div>
+          <div class="stat-label" data-i18n="dashboard.rituals">Daily Rituals</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="calories-consumed">0</div>
+          <div class="stat-label">/ <span id="calorie-target">2000</span> kcal</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 data-i18n="dashboard.macros">Today's Nutrition</h3>
+        </div>
+        <div class="macro-rings" id="macro-rings"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 data-i18n="dashboard.rituals">Daily Rituals</h3>
+        </div>
+        <ul class="ritual-list" id="ritual-list"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3 data-i18n="nav.journal">Journal</h3>
+        </div>
+        <div class="form-group">
+          <select class="form-control" id="journal-mood" style="max-width: 200px;">
+            <option value="">Select mood...</option>
+            <option value="peaceful">😌 Peaceful</option>
+            <option value="grateful">🙏 Grateful</option>
+            <option value="energized">⚡ Energized</option>
+            <option value="reflective">🤔 Reflective</option>
+            <option value="tired">😴 Tired</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <textarea class="form-control" id="journal-content" rows="4" placeholder="Write your reflections..."></textarea>
+        </div>
+        <button class="btn btn-primary btn-sm" id="save-journal" data-i18n="common.save">Save</button>
+      </div>
+    </main>
+
+    <nav class="bottom-nav">
+      <a href="/dashboard" class="active"><span class="icon">🏠</span><span data-i18n="nav.dashboard">Dashboard</span></a>
+      <a href="/grocery"><span class="icon">🛒</span><span data-i18n="nav.grocery">Grocery</span></a>
+      <a href="#" id="mobile-logout"><span class="icon">🚪</span><span data-i18n="nav.logout">Logout</span></a>
+    </nav>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/modules/app.js"></script>
+  <script>
+    (async () => {
+      const locale = localStorage.getItem('wisdomroot_locale') || 'en';
+      await I18n.init(locale);
+
+      const user = await checkAuth();
+      if (redirectIfNeeded(user, 'dashboard')) return;
+
+      document.getElementById('user-name').textContent = user.name;
+      if (user.role === 'admin') {
+        document.getElementById('nav-admin').classList.remove('hidden');
+        document.getElementById('nav-admin').href = '/admin';
+      }
+
+      async function logout() {
+        await API.post('/api/auth/logout');
+        window.location.href = '/';
+      }
+      document.getElementById('logout-btn').addEventListener('click', logout);
+      document.getElementById('mobile-logout').addEventListener('click', logout);
+
+      function renderMacroRing(name, value, max, color) {
+        const pct = Math.min(value / max, 1);
+        const circumference = 2 * Math.PI * 42;
+        const offset = circumference * (1 - pct);
+        return `
+          <div class="macro-ring">
+            <div class="ring-chart">
+              <svg width="100" height="100" viewBox="0 0 100 100">
+                <circle class="ring-bg" cx="50" cy="50" r="42" stroke="#2a1f12"/>
+                <circle class="ring-fill" cx="50" cy="50" r="42"
+                  stroke="${color}" stroke-dasharray="${circumference}"
+                  stroke-dashoffset="${offset}"/>
+              </svg>
+              <div class="ring-label">
+                <span class="ring-value">${Math.round(value)}g</span>
+                <span class="ring-name">${name}</span>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      const todayData = await API.get(`/api/today?locale=${locale}`);
+      document.getElementById('today-date').textContent = formatDate(todayData.date);
+      document.getElementById('streak-count').textContent = todayData.streak;
+      document.getElementById('calorie-target').textContent = todayData.calorieTarget;
+      document.getElementById('calories-consumed').textContent = Math.round(todayData.nutrition.calories);
+
+      const completed = todayData.rituals.filter(r => r.completed).length;
+      document.getElementById('rituals-done').textContent = `${completed}/${todayData.rituals.length}`;
+
+      document.getElementById('macro-rings').innerHTML = [
+        renderMacroRing('Protein', todayData.nutrition.protein, 80, '#c9a84c'),
+        renderMacroRing('Carbs', todayData.nutrition.carbs, 250, '#c4622d'),
+        renderMacroRing('Fats', todayData.nutrition.fats, 70, '#e0c878')
+      ].join('');
+
+      const ritualList = document.getElementById('ritual-list');
+      ritualList.innerHTML = todayData.rituals.map(r => `
+        <li class="ritual-item ${r.completed ? 'completed' : ''}" data-id="${r.id}">
+          <input type="checkbox" class="ritual-checkbox" ${r.completed ? 'checked' : ''}>
+          <span class="ritual-icon">${getRitualIcon(r.icon)}</span>
+          <div class="ritual-content">
+            <div class="ritual-title">${r.title}</div>
+            <div class="ritual-desc">${r.description || ''}</div>
+          </div>
+        </li>
+      `).join('');
+
+      ritualList.querySelectorAll('.ritual-checkbox').forEach(cb => {
+        cb.addEventListener('change', async (e) => {
+          const item = e.target.closest('.ritual-item');
+          const id = item.dataset.id;
+          try {
+            await API.post(`/api/today/ritual/${id}`, { completed: e.target.checked });
+            item.classList.toggle('completed', e.target.checked);
+            const done = ritualList.querySelectorAll('.ritual-checkbox:checked').length;
+            document.getElementById('rituals-done').textContent = `${done}/${todayData.rituals.length}`;
+          } catch (err) {
+            e.target.checked = !e.target.checked;
+            alert(err.message);
+          }
+        });
+      });
+
+      if (todayData.journal) {
+        document.getElementById('journal-content').value = todayData.journal.content || '';
+        document.getElementById('journal-mood').value = todayData.journal.mood || '';
+      }
+
+      document.getElementById('save-journal').addEventListener('click', async () => {
+        try {
+          await API.put(`/api/journal/${todayData.date}`, {
+            content: document.getElementById('journal-content').value,
+            mood: document.getElementById('journal-mood').value
+          });
+          showAlert(document.querySelector('.main-content'), 'Journal saved!', 'success');
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      function getRitualIcon(icon) {
+        const icons = { lotus: '🪷', moon: '🌙', tree: '🌲', heart: '❤️', sun: '☀️', balance: '☯', pen: '✍️' };
+        return icons[icon] || '☸';
+      }
+    })();
+  </script>
+</body>
+</html>

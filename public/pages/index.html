@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c9a84c">
+  <meta name="description" content="WisdomRoot — From Daily Practice to Wisdom Achievers">
+  <title>WisdomRoot</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="gateway">
+    <div class="gateway-logo">☸</div>
+    <h1 class="gateway-title">WisdomRoot</h1>
+    <p class="gateway-tagline" data-i18n="gateway.tagline">From Daily Practice to Wisdom Achievers</p>
+    <p style="color: var(--text-secondary); margin-bottom: 2rem;" data-i18n="gateway.selectLanguage">Choose Your Path</p>
+
+    <div class="lang-cards">
+      <div class="lang-card" data-lang="en">
+        <span class="symbol">☸</span>
+        <span class="flag">🇬🇧</span>
+        <span class="lang-name">English</span>
+      </div>
+      <div class="lang-card" data-lang="si">
+        <span class="symbol">🪷</span>
+        <span class="flag">🇱🇰</span>
+        <span class="lang-name">සිංහල</span>
+      </div>
+      <div class="lang-card" data-lang="hi">
+        <span class="symbol">☯</span>
+        <span class="flag">🇮🇳</span>
+        <span class="lang-name">हिन्दी</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script>
+    const savedLocale = localStorage.getItem('wisdomroot_locale') || 'en';
+    I18n.init(savedLocale);
+
+    document.querySelectorAll('.lang-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const lang = card.dataset.lang;
+        localStorage.setItem('wisdomroot_locale', lang);
+        window.location.href = '/auth';
+      });
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(console.warn);
+    }
+  </script>
+</body>
+</html>

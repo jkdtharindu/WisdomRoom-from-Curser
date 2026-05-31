@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c9a84c">
+  <title>WisdomRoot — Grocery</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/shopping.css">
+</head>
+<body>
+  <div class="app-layout" id="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><h2>WisdomRoot</h2></div>
+      <ul class="sidebar-nav">
+        <li><a href="/dashboard"><span class="icon">🏠</span><span data-i18n="nav.dashboard">Dashboard</span></a></li>
+        <li><a href="/grocery" class="active"><span class="icon">🛒</span><span data-i18n="nav.grocery">Grocery</span></a></li>
+        <li><a href="#" id="logout-btn"><span class="icon">🚪</span><span data-i18n="nav.logout">Logout</span></a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content" id="main-content">
+      <div class="grocery-header">
+        <h1 data-i18n="grocery.title">Grocery List</h1>
+        <div class="grocery-actions">
+          <button class="btn btn-secondary btn-sm" id="generate-btn" data-i18n="grocery.generate">Generate from Meal Plan</button>
+          <button class="btn btn-clay btn-sm" id="share-btn" data-i18n="grocery.share">Share List</button>
+          <button class="btn btn-primary btn-sm" id="shopping-btn" data-i18n="grocery.startShopping">Start Shopping</button>
+        </div>
+      </div>
+
+      <div class="card grocery-list-container">
+        <div id="list-empty" style="text-align:center; padding: 2rem; color: var(--text-secondary);">
+          No grocery list yet. Generate one from your meal plan.
+        </div>
+        <ul class="grocery-list" id="grocery-list"></ul>
+      </div>
+    </main>
+
+    <nav class="bottom-nav">
+      <a href="/dashboard"><span class="icon">🏠</span><span data-i18n="nav.dashboard">Dashboard</span></a>
+      <a href="/grocery" class="active"><span class="icon">🛒</span><span data-i18n="nav.grocery">Grocery</span></a>
+      <a href="#" id="mobile-logout"><span class="icon">🚪</span><span data-i18n="nav.logout">Logout</span></a>
+    </nav>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/modules/app.js"></script>
+  <script>
+    (async () => {
+      const locale = localStorage.getItem('wisdomroot_locale') || 'en';
+      await I18n.init(locale);
+
+      const user = await checkAuth();
+      if (redirectIfNeeded(user, 'grocery')) return;
+
+      let currentList = null;
+      let items = [];
+      let shoppingMode = false;
+
+      async function logout() {
+        await API.post('/api/auth/logout');
+        window.location.href = '/';
+      }
+      document.getElementById('logout-btn').addEventListener('click', logout);
+      document.getElementById('mobile-logout').addEventListener('click', logout);
+
+      function renderItems() {
+        const listEl = document.getElementById('grocery-list');
+        const emptyEl = document.getElementById('list-empty');
+
+        if (!items.length) {
+          listEl.innerHTML = '';
+          emptyEl.style.display = 'block';
+          return;
+        }
+
+        emptyEl.style.display = 'none';
+        const sorted = [...items].sort((a, b) => {
+          if (a.checked !== b.checked) return a.checked - b.checked;
+          return (a.sort_order || 0) - (b.sort_order || 0);
+        });
+
+        listEl.innerHTML = sorted.map(item => `
+          <li class="grocery-item ${item.checked ? 'checked' : ''}" data-id="${item.id}">
+            <input type="checkbox" class="grocery-checkbox" ${item.checked ? 'checked' : ''}>
+            <div class="grocery-item-info">
+              <div class="grocery-item-name">${item.ingredient}</div>
+              <div class="grocery-item-qty">${item.quantity || ''} ${item.unit || ''}</div>
+            </div>
+            <span class="grocery-category">${item.category || 'general'}</span>
+          </li>
+        `).join('');
+
+        listEl.querySelectorAll('.grocery-checkbox').forEach(cb => {
+          cb.addEventListener('change', async (e) => {
+            const li = e.target.closest('.grocery-item');
+            const itemId = li.dataset.id;
+            try {
+              await API.put(`/api/grocery/${currentList.id}/item/${itemId}`, {
+                checked: e.target.checked
+              });
+              const item = items.find(i => i.id == itemId);
+              if (item) item.checked = e.target.checked ? 1 : 0;
+              renderItems();
+              updateShoppingProgress();
+            } catch (err) {
+              e.target.checked = !e.target.checked;
+            }
+          });
+        });
+      }
+
+      async function loadLatestList() {
+        const data = await API.get('/api/grocery');
+        if (data.lists && data.lists.length) {
+          const detail = await API.get(`/api/grocery/${data.lists[0].id}`);
+          currentList = detail.list;
+          items = detail.items;
+          renderItems();
+        }
+      }
+
+      document.getElementById('generate-btn').addEventListener('click', async () => {
+        try {
+          const weekStart = getMonday();
+          await API.post('/api/mealplan/auto-generate', { week_start: weekStart, locale });
+          const result = await API.post('/api/grocery/generate', {
+            week_start: weekStart,
+            name: `Grocery — Week of ${weekStart}`
+          });
+          currentList = result.list;
+          items = result.items;
+          renderItems();
+        } catch (err) {
+          alert(err.message);
+        }
+      });
+
+      document.getElementById('share-btn').addEventListener('click', () => {
+        if (!items.length) { alert('No items to share'); return; }
+        const text = items.map(i =>
+          `${i.checked ? '✅' : '⬜'} ${i.ingredient} — ${i.quantity || ''} ${i.unit || ''}`
+        ).join('\n');
+        const msg = `🛒 WisdomRoot Grocery List\n\n${text}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+      });
+
+      function updateShoppingProgress() {
+        const header = document.querySelector('.grocery-shopping-header .shopping-progress');
+        if (header && items.length) {
+          const done = items.filter(i => i.checked).length;
+          header.textContent = `${done} / ${items.length}`;
+        }
+      }
+
+      document.getElementById('shopping-btn').addEventListener('click', () => {
+        if (!items.length) { alert('Generate a list first'); return; }
+        shoppingMode = !shoppingMode;
+        document.body.classList.toggle('supermarket-mode', shoppingMode);
+
+        if (shoppingMode) {
+          const header = document.createElement('div');
+          header.className = 'grocery-shopping-header';
+          header.innerHTML = `
+            <span class="shopping-progress">0 / ${items.length}</span>
+            <button class="btn btn-sm exit-shopping-btn" id="exit-shopping">✕</button>
+          `;
+          document.getElementById('main-content').prepend(header);
+          updateShoppingProgress();
+          document.getElementById('exit-shopping').addEventListener('click', () => {
+            document.getElementById('shopping-btn').click();
+          });
+          document.getElementById('shopping-btn').textContent = 'Exit Shopping';
+        } else {
+          const header = document.querySelector('.grocery-shopping-header');
+          if (header) header.remove();
+          document.getElementById('shopping-btn').textContent = I18n.t('grocery.startShopping', 'Start Shopping');
+        }
+      });
+
+      await loadLatestList();
+    })();
+  </script>
+</body>
+</html>

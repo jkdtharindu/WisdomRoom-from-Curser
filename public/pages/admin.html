@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#c9a84c">
+  <title>WisdomRoot — Admin</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="sidebar">
+      <div class="sidebar-brand"><h2>WisdomRoot</h2></div>
+      <ul class="sidebar-nav">
+        <li><a href="/dashboard"><span class="icon">🏠</span><span data-i18n="nav.dashboard">Dashboard</span></a></li>
+        <li><a href="/admin" class="active"><span class="icon">⚙️</span><span data-i18n="nav.admin">Admin</span></a></li>
+        <li><a href="#" id="logout-btn"><span class="icon">🚪</span><span data-i18n="nav.logout">Logout</span></a></li>
+      </ul>
+    </aside>
+
+    <main class="main-content">
+      <h1>Admin Panel</h1>
+
+      <div class="stats-grid" id="admin-stats" style="margin-top: 1.5rem;"></div>
+
+      <div class="admin-tabs">
+        <button class="admin-tab active" data-panel="users" data-i18n="admin.users">User Management</button>
+        <button class="admin-tab" data-panel="recipes" data-i18n="admin.recipes">Recipe Approval</button>
+        <button class="admin-tab" data-panel="translations" data-i18n="admin.translations">Translations</button>
+      </div>
+
+      <div class="admin-panel active" data-panel="users">
+        <div class="card">
+          <table class="data-table">
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Dosha</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="users-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-panel="recipes">
+        <div class="card">
+          <table class="data-table">
+            <thead>
+              <tr><th>ID</th><th>Name</th><th>Category</th><th>Calories</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="recipes-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-panel="translations">
+        <div class="card">
+          <div class="form-group" style="max-width: 200px;">
+            <label>Locale</label>
+            <select class="form-control" id="translation-locale">
+              <option value="en">English</option>
+              <option value="si">Sinhala</option>
+              <option value="hi">Hindi</option>
+            </select>
+          </div>
+          <div id="translations-list"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/modules/app.js"></script>
+  <script>
+    (async () => {
+      const locale = localStorage.getItem('wisdomroot_locale') || 'en';
+      await I18n.init(locale);
+
+      const user = await checkAuth();
+      if (!user) { window.location.href = '/auth'; return; }
+      if (user.role !== 'admin') { window.location.href = '/dashboard'; return; }
+
+      document.getElementById('logout-btn').addEventListener('click', async () => {
+        await API.post('/api/auth/logout');
+        window.location.href = '/';
+      });
+
+      document.querySelectorAll('.admin-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+          document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
+          tab.classList.add('active');
+          document.querySelector(`.admin-panel[data-panel="${tab.dataset.panel}"]`).classList.add('active');
+        });
+      });
+
+      const stats = await API.get('/api/admin/stats');
+      document.getElementById('admin-stats').innerHTML = [
+        { label: 'Users', value: stats.stats.users },
+        { label: 'Meals', value: stats.stats.meals },
+        { label: 'Rituals', value: stats.stats.rituals },
+        { label: 'Today Logs', value: stats.stats.todayLogs }
+      ].map(s => `
+        <div class="stat-card">
+          <div class="stat-value">${s.value}</div>
+          <div class="stat-label">${s.label}</div>
+        </div>
+      `).join('');
+
+      const usersData = await API.get('/api/admin/users');
+      document.getElementById('users-table').innerHTML = usersData.users.map(u => `
+        <tr>
+          <td>${u.id}</td>
+          <td>${u.name}</td>
+          <td>${u.email}</td>
+          <td>
+            <select class="form-control" style="width:auto;padding:0.3rem;" data-user-id="${u.id}" data-field="role">
+              <option value="user" ${u.role === 'user' ? 'selected' : ''}>user</option>
+              <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>admin</option>
+            </select>
+          </td>
+          <td>${u.primary_dosha || '—'}</td>
+          <td>
+            ${u.id !== user.id ? `<button class="btn btn-secondary btn-sm delete-user" data-id="${u.id}">Delete</button>` : '—'}
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('[data-field="role"]').forEach(sel => {
+        sel.addEventListener('change', async () => {
+          await API.put(`/api/admin/users/${sel.dataset.userId}`, { role: sel.value });
+        });
+      });
+
+      document.querySelectorAll('.delete-user').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Delete this user?')) return;
+          await API.delete(`/api/admin/users/${btn.dataset.id}`);
+          btn.closest('tr').remove();
+        });
+      });
+
+      const mealsData = await API.get('/api/meals?locale=en');
+      document.getElementById('recipes-table').innerHTML = mealsData.meals.map(m => `
+        <tr>
+          <td>${m.id}</td>
+          <td>${m.name}</td>
+          <td>${m.category}</td>
+          <td>${m.calories}</td>
+          <td>${m.approved ? '✅ Approved' : '⏳ Pending'}</td>
+          <td>
+            <button class="btn btn-sm ${m.approved ? 'btn-secondary' : 'btn-primary'} toggle-approve"
+              data-id="${m.id}" data-approved="${m.approved}">
+              ${m.approved ? 'Revoke' : 'Approve'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.toggle-approve').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const approved = btn.dataset.approved === '0' || btn.dataset.approved === 'false';
+          await API.put(`/api/admin/meals/${btn.dataset.id}/approve`, { approved });
+          location.reload();
+        });
+      });
+
+      async function loadTranslations(loc) {
+        const data = await API.get(`/api/admin/translations?locale=${loc}`);
+        document.getElementById('translations-list').innerHTML = data.translations.map(t => `
+          <div class="translation-row">
+            <code>${t.key}</code>
+            <input class="form-control translation-input" data-key="${t.key}" value="${t.value}">
+            <button class="btn btn-primary btn-sm save-translation" data-key="${t.key}">Save</button>
+          </div>
+        `).join('');
+
+        document.querySelectorAll('.save-translation').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const input = document.querySelector(`.translation-input[data-key="${btn.dataset.key}"]`);
+            await API.put(`/api/admin/translations/${btn.dataset.key}`, {
+              locale: document.getElementById('translation-locale').value,
+              value: input.value
+            });
+            btn.textContent = '✓';
+            setTimeout(() => btn.textContent = 'Save', 1500);
+          });
+        });
+      }
+
+      document.getElementById('translation-locale').addEventListener('change', (e) => {
+        loadTranslations(e.target.value);
+      });
+
+      loadTranslations('en');
+    })();
+  </script>
+</body>
+</html>
